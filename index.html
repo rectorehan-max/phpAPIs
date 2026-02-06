@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Frontend</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-center">
+
+<div class="bg-white p-8 rounded shadow-lg w-full max-w-md">
+    <h1 class="text-2xl font-bold mb-6 text-center">API Interaction Frontend</h1>
+
+    <div class="mb-6">
+        <label for="apiType" class="block text-sm font-medium text-gray-700">Select API Type:</label>
+        <select id="apiType" class="w-full p-2 border border-gray-300 rounded">
+            <option value="rest">REST (Registration)</option>
+            <option value="web">Web API (Get Users)</option>
+            <option value="soap">SOAP (Get User)</option>
+        </select>
+    </div>
+
+    <div id="formContainer"></div>
+
+    <div id="responseMessage" class="mt-4 text-center"></div>
+</div>
+
+<script>
+const formContainer = document.getElementById('formContainer');
+const responseMessage = document.getElementById('responseMessage');
+
+function renderForm(apiType) {
+    formContainer.innerHTML = '';
+    responseMessage.textContent = '';
+
+    if(apiType === 'rest') {
+        formContainer.innerHTML = `
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">Username</label>
+                <input type="text" id="username" class="mt-1 p-2 w-full border border-gray-300 rounded" required>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">Password</label>
+                <input type="password" id="password" class="mt-1 p-2 w-full border border-gray-300 rounded" required>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">Email</label>
+                <input type="email" id="email" class="mt-1 p-2 w-full border border-gray-300 rounded" required>
+            </div>
+            <button id="submitBtn" class="w-full bg-blue-500 text-white p-2 rounded hover:bg-blue-600">Register</button>
+        `;
+    } else if(apiType === 'web') {
+        formContainer.innerHTML = `<button id="submitBtn" class="w-full bg-green-500 text-white p-2 rounded hover:bg-green-600">Fetch Users</button>
+                                   <div id="userList" class="mt-4 space-y-2"></div>`;
+    } else if(apiType === 'soap') {
+        formContainer.innerHTML = `
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">Username</label>
+                <input type="text" id="soapUsername" class="mt-1 p-2 w-full border border-gray-300 rounded" required>
+            </div>
+            <button id="submitBtn" class="w-full bg-purple-500 text-white p-2 rounded hover:bg-purple-600">Fetch User</button>
+        `;
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', (e) => handleSubmit(apiType, e));
+}
+
+async function handleSubmit(apiType, e) {
+    e.preventDefault();
+    responseMessage.textContent = '';
+    
+    try {
+        if(apiType === 'rest') {
+            const data = {
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value,
+                email: document.getElementById('email').value
+            };
+
+            const res = await fetch('rest/registration.php', {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+            responseMessage.textContent = result.message || result.error;
+            responseMessage.className = result.message ? 'mt-4 text-green-500 text-center' : 'mt-4 text-red-500 text-center';
+
+        } else if(apiType === 'web') {
+            const res = await fetch('web/get_users.php');
+            const users = await res.json();
+
+            if(users.error) {
+                responseMessage.textContent = users.error;
+                responseMessage.className = 'mt-4 text-red-500 text-center';
+                return;
+            }
+
+            const userList = document.getElementById('userList');
+            userList.innerHTML = '';
+            users.forEach(user => {
+                const div = document.createElement('div');
+                div.className = 'bg-gray-100 p-2 rounded';
+                div.textContent = `${user.username} (${user.first_name} ${user.last_name}) - ${user.email}`;
+                userList.appendChild(div);
+            });
+
+        } else if(apiType === 'soap') {
+
+            const username = document.getElementById('soapUsername').value;
+            const res = await fetch(`soap/soap_client.php?username=${username}`);
+            const result = await res.json();
+
+            if(result.error) {
+                responseMessage.textContent = result.error;
+                responseMessage.className = 'mt-4 text-red-500 text-center';
+            } else {
+                responseMessage.textContent = `User Found: ${result.username} (${result.first_name} ${result.last_name})`;
+                responseMessage.className = 'mt-4 text-green-500 text-center';
+            }
+
+        }
+    } catch(err) {
+        responseMessage.textContent = 'Error: ' + err.message;
+        responseMessage.className = 'mt-4 text-red-500 text-center';
+    }
+}
+
+renderForm(document.getElementById('apiType').value);
+document.getElementById('apiType').addEventListener('change', (e) => renderForm(e.target.value));
+</script>
+
+</body>
+</html>
+
